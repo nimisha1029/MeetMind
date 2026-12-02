@@ -15,6 +15,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+from app.api.meetings import router as meetings_router
+app.include_router(meetings_router)
 
 
 @app.get("/")
