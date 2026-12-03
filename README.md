@@ -52,7 +52,7 @@ meetmind/
 - [x] Initial MeetMind side panel UI
 - [x] FastAPI backend setup
 - [x] Frontend-backend connectivity
-- [ ] Meeting lifecycle management
+- [x] Meeting lifecycle management
 - [ ] Audio capture
 - [ ] Live transcription
 - [ ] AI-powered MoM generation
