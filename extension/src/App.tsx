@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Mic,
   Square,
@@ -36,6 +36,15 @@ function App() {
   const [meetUrl, setMeetUrl] = useState("");
   const [inMeeting, setInMeeting] =useState(false);
 
+  const [meetTabId, setMeetTabId] = useState<number | null>(null);
+
+  // Audio capture states
+  const [isAudioCapturing, setIsAudioCapturing] = useState(false);
+  const [audioError, setAudioError] = useState("");
+
+  const audioStreamRef = useRef<MediaStream | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+
   // Check backend connection
   useEffect(() => {
     checkBackendHealth().then((data) => {
@@ -53,6 +62,7 @@ useEffect(() => {
     setMeetDetected(status?.detected ?? false);
     setInMeeting(status?.inMeeting ?? false);
     setMeetUrl(status?.url ?? "");
+    setMeetTabId(status?.tabId ?? null);
   });
 
   // Listen for changes in Chrome storage
@@ -66,16 +76,134 @@ useEffect(() => {
       setMeetDetected(status?.detected ?? false);
       setInMeeting(status?.inMeeting ?? false);
       setMeetUrl(status?.url ?? "");
+      setMeetTabId(status?.tabId ?? null);
     }
   };
 
   chrome.storage.onChanged.addListener(handleStorageChange);
-
+  
   return () => {
     chrome.storage.onChanged.removeListener(handleStorageChange);
   };
 }, []);
 
+// Clean up audio resources when the component unmounts
+useEffect(() => {
+  return () => {
+    audioStreamRef.current?.getTracks().forEach((track) => {
+      track.stop();
+    });
+
+    if (
+      audioContextRef.current &&
+      audioContextRef.current.state !== "closed"
+    ) {
+      void audioContextRef.current.close();
+    }
+  };
+}, []);
+  // Stop audio capture
+const handleStopAudioCapture = () => {
+  // Stop all audio tracks
+  if (audioStreamRef.current) {
+    audioStreamRef.current.getTracks().forEach((track) => {
+      track.stop();
+    });
+
+    audioStreamRef.current = null;
+  }
+
+  // Close AudioContext
+  if (audioContextRef.current) {
+    if (audioContextRef.current.state !== "closed") {
+      void audioContextRef.current.close();
+    }
+
+    audioContextRef.current = null;
+  }
+
+  setIsAudioCapturing(false);
+};
+
+// Start audio capture
+const handleStartAudioCapture = async () => {
+  setAudioError("");
+
+  if (!meetDetected || !inMeeting || meetTabId === null) {
+    setAudioError("Please join a Google Meet before capturing audio.");
+    return;
+  }
+
+  let audioContext: AudioContext | null = null;
+
+  try {
+    // Create an audio context
+    audioContext = new AudioContext();
+    audioContextRef.current = audioContext;
+
+    // Request a stream ID from Chrome
+    const streamId = await new Promise<string>((resolve, reject) => {
+      chrome.tabCapture.getMediaStreamId(
+        { targetTabId: meetTabId },
+        (id) => {
+          const error = chrome.runtime.lastError;
+
+          if (error) {
+            reject(new Error(error.message));
+          } else if (!id) {
+            reject(new Error("Could not obtain audio stream ID."));
+          } else {
+            resolve(id);
+          }
+        }
+      );
+    });
+
+    // Obtain the actual audio stream
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        mandatory: {
+          chromeMediaSource: "tab",
+          chromeMediaSourceId: streamId,
+        },
+      } as unknown as MediaTrackConstraints,
+      video: false,
+    });
+
+    audioStreamRef.current = stream;
+
+    // Route captured audio back to speakers
+    const source = audioContext.createMediaStreamSource(stream);
+
+    source.connect(audioContext.destination);
+
+    await audioContext.resume();
+
+    setIsAudioCapturing(true);
+
+    console.log("MeetMind: Audio capture started!");
+    console.log("Audio tracks:", stream.getAudioTracks());
+  } catch (err) {
+    console.error("Audio capture error:", err);
+
+    // Clean up if something goes wrong
+    if (audioStreamRef.current) {
+      audioStreamRef.current.getTracks().forEach((track) => track.stop());
+      audioStreamRef.current = null;
+    }
+
+    if (audioContext && audioContext.state !== "closed") {
+      await audioContext.close();
+    }
+
+    audioContextRef.current = null;
+
+    setIsAudioCapturing(false);
+    setAudioError(
+      err instanceof Error ? err.message : "Unable to capture audio."
+    );
+  }
+};
 
   // Start meeting
   const handleStart = async () => {
@@ -201,6 +329,52 @@ useEffect(() => {
         ? "Open the meeting and join to activate this status."
         : "Open Google Meet to get started."}
   </p>
+
+</section>
+      {/* Audio Capture */}
+<section className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 mb-4">
+
+  <div className="flex items-center gap-2 mb-3">
+    <Mic
+      size={18}
+      className={isAudioCapturing ? "text-green-600" : "text-slate-400"}
+    />
+
+    <h2 className="font-semibold text-sm">
+      Audio Capture
+    </h2>
+  </div>
+
+  <p className="text-sm text-slate-500 mb-3">
+    {isAudioCapturing
+      ? "MeetMind is capturing meeting audio."
+      : "Capture audio from your active Google Meet tab."}
+  </p>
+
+  {!isAudioCapturing ? (
+    <button
+      onClick={handleStartAudioCapture}
+      disabled={!inMeeting || !meetTabId}
+      className="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-xl py-3 flex items-center justify-center gap-2 font-medium"
+    >
+      <Mic size={18} />
+      Start Audio Capture
+    </button>
+  ) : (
+    <button
+      onClick={handleStopAudioCapture}
+      className="w-full bg-red-500 hover:bg-red-600 text-white rounded-xl py-3 flex items-center justify-center gap-2 font-medium"
+    >
+      <Square size={16} />
+      Stop Audio Capture
+    </button>
+  )}
+
+  {audioError && (
+    <p className="text-red-500 text-xs mt-3">
+      {audioError}
+    </p>
+  )}
 
 </section>
 
