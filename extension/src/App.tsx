@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import {
   Mic,
@@ -9,6 +8,7 @@ import {
   Settings,
   Sparkles,
   CircleDot,
+  Video,
 } from "lucide-react";
 
 import {
@@ -16,7 +16,11 @@ import {
   startMeeting,
   stopMeeting,
 } from "./services/api";
-
+type MeetStatus = {
+  detected: boolean;
+  url: string;
+  tabId: number | null;
+};
 function App() {
   const [isRecording, setIsRecording] = useState(false);
   const [meetingId, setMeetingId] = useState<string | null>(null);
@@ -26,11 +30,46 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  // Google Meet detection states
+  const [meetDetected, setMeetDetected] = useState(false);
+  const [meetUrl, setMeetUrl] = useState("");
+
   // Check backend connection
   useEffect(() => {
     checkBackendHealth().then((data) => {
       setBackendStatus(data ? "Connected" : "Disconnected");
     });
+  }, []);
+
+  // Read Google Meet detection status from Chrome storage
+  useEffect(() => {
+    chrome.storage.local.get(["meetStatus"], (result) => {
+     const status = result.meetStatus as MeetStatus | undefined;
+
+      if (status?.detected) {
+        setMeetDetected(true);
+        setMeetUrl(status.url);
+      }
+    });
+
+    // Listen for changes in Chrome storage
+    const handleStorageChange = (
+      changes: { [key: string]: chrome.storage.StorageChange },
+      areaName: string
+    ) => {
+      if (areaName === "local" && changes.meetStatus) {
+        const status = changes.meetStatus.newValue as MeetStatus | undefined;
+
+        setMeetDetected(status?.detected ?? false);
+        setMeetUrl(status?.url ?? "");
+      }
+    };
+
+    chrome.storage.onChanged.addListener(handleStorageChange);
+
+    return () => {
+      chrome.storage.onChanged.removeListener(handleStorageChange);
+    };
   }, []);
 
   // Start meeting
@@ -43,11 +82,9 @@ function App() {
 
       setMeetingId(meeting.id);
       setIsRecording(true);
-
     } catch (err) {
       console.error(err);
       setError("Unable to start meeting. Please try again.");
-
     } finally {
       setLoading(false);
     }
@@ -65,11 +102,9 @@ function App() {
 
       setIsRecording(false);
       setMeetingId(null);
-
     } catch (err) {
       console.error(err);
       setError("Unable to stop meeting. Please try again.");
-
     } finally {
       setLoading(false);
     }
@@ -80,7 +115,6 @@ function App() {
 
       {/* Header */}
       <header className="flex items-center justify-between mb-4">
-
         <div>
           <h1 className="text-2xl font-bold text-slate-900">
             MeetMind
@@ -94,26 +128,73 @@ function App() {
         <button className="p-2 rounded-lg hover:bg-slate-200">
           <Settings size={20} />
         </button>
-
       </header>
 
       {/* Backend Status */}
       <div className="mb-4 text-xs text-slate-500">
         Backend:{" "}
-        <span className={
-          backendStatus === "Connected"
-            ? "text-green-600 font-medium"
-            : "text-red-500 font-medium"
-        }>
+        <span
+          className={
+            backendStatus === "Connected"
+              ? "text-green-600 font-medium"
+              : "text-red-500 font-medium"
+          }
+        >
           {backendStatus}
         </span>
       </div>
+
+      {/* Google Meet Detection */}
+      <section className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 mb-4">
+
+        <div className="flex items-center gap-2 mb-3">
+          <Video
+            size={19}
+            className={meetDetected ? "text-green-600" : "text-slate-400"}
+          />
+
+          <h2 className="font-semibold text-sm">
+            Google Meet Detection
+          </h2>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <CircleDot
+            size={15}
+            className={meetDetected ? "text-green-500" : "text-slate-400"}
+          />
+
+          <span className="text-sm font-medium">
+            {meetDetected
+              ? "Google Meet page detected"
+              : "No Google Meet page detected"}
+          </span>
+        </div>
+
+        {meetDetected && meetUrl && (
+          <div className="mt-3 p-2 bg-slate-50 rounded-lg">
+            <p className="text-xs text-slate-500 mb-1">
+              Detected page URL
+            </p>
+
+            <p className="text-xs text-indigo-600 break-all">
+              {meetUrl}
+            </p>
+          </div>
+        )}
+
+        <p className="text-xs text-slate-400 mt-3">
+          {meetDetected
+            ? "MeetMind has identified a Google Meet page."
+            : "Open a Google Meet page to let MeetMind detect it."}
+        </p>
+
+      </section>
 
       {/* Meeting Status */}
       <section className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
 
         <div className="flex items-center gap-2 mb-3">
-
           <CircleDot
             size={18}
             className={isRecording ? "text-red-500" : "text-slate-400"}
@@ -122,7 +203,6 @@ function App() {
           <span className="font-semibold text-sm">
             {isRecording ? "Meeting in progress" : "Ready to start"}
           </span>
-
         </div>
 
         {!isRecording && (
@@ -177,7 +257,6 @@ function App() {
 
       {/* Live Transcript */}
       <section className="mt-5">
-
         <div className="flex items-center gap-2 mb-3">
           <FileText size={18} className="text-indigo-600" />
 
@@ -191,12 +270,10 @@ function App() {
             Your meeting transcript will appear here...
           </p>
         </div>
-
       </section>
 
       {/* Key Points */}
       <section className="mt-5">
-
         <div className="flex items-center gap-2 mb-3">
           <Sparkles size={18} className="text-indigo-600" />
 
@@ -210,12 +287,10 @@ function App() {
             Important discussion points will appear here.
           </p>
         </div>
-
       </section>
 
       {/* Action Items */}
       <section className="mt-5">
-
         <div className="flex items-center gap-2 mb-3">
           <CheckCircle2 size={18} className="text-indigo-600" />
 
@@ -229,7 +304,6 @@ function App() {
             Tasks and deadlines will appear here.
           </p>
         </div>
-
       </section>
 
       {/* Footer */}
