@@ -18,6 +18,7 @@ import {
 } from "./services/api";
 type MeetStatus = {
   detected: boolean;
+  inMeeting: boolean;
   url: string;
   tabId: number | null;
 };
@@ -33,6 +34,7 @@ function App() {
   // Google Meet detection states
   const [meetDetected, setMeetDetected] = useState(false);
   const [meetUrl, setMeetUrl] = useState("");
+  const [inMeeting, setInMeeting] =useState(false);
 
   // Check backend connection
   useEffect(() => {
@@ -42,35 +44,38 @@ function App() {
   }, []);
 
   // Read Google Meet detection status from Chrome storage
-  useEffect(() => {
-    chrome.storage.local.get(["meetStatus"], (result) => {
-     const status = result.meetStatus as MeetStatus | undefined;
+  
+// Read Google Meet detection status from Chrome storage
+useEffect(() => {
+  chrome.storage.local.get(["meetStatus"], (result) => {
+    const status = result.meetStatus as MeetStatus | undefined;
 
-      if (status?.detected) {
-        setMeetDetected(true);
-        setMeetUrl(status.url);
-      }
-    });
+    setMeetDetected(status?.detected ?? false);
+    setInMeeting(status?.inMeeting ?? false);
+    setMeetUrl(status?.url ?? "");
+  });
 
-    // Listen for changes in Chrome storage
-    const handleStorageChange = (
-      changes: { [key: string]: chrome.storage.StorageChange },
-      areaName: string
-    ) => {
-      if (areaName === "local" && changes.meetStatus) {
-        const status = changes.meetStatus.newValue as MeetStatus | undefined;
+  // Listen for changes in Chrome storage
+  const handleStorageChange = (
+    changes: { [key: string]: chrome.storage.StorageChange },
+    areaName: string
+  ) => {
+    if (areaName === "local" && changes.meetStatus) {
+      const status = changes.meetStatus.newValue as MeetStatus | undefined;
 
-        setMeetDetected(status?.detected ?? false);
-        setMeetUrl(status?.url ?? "");
-      }
-    };
+      setMeetDetected(status?.detected ?? false);
+      setInMeeting(status?.inMeeting ?? false);
+      setMeetUrl(status?.url ?? "");
+    }
+  };
 
-    chrome.storage.onChanged.addListener(handleStorageChange);
+  chrome.storage.onChanged.addListener(handleStorageChange);
 
-    return () => {
-      chrome.storage.onChanged.removeListener(handleStorageChange);
-    };
-  }, []);
+  return () => {
+    chrome.storage.onChanged.removeListener(handleStorageChange);
+  };
+}, []);
+
 
   // Start meeting
   const handleStart = async () => {
@@ -143,53 +148,61 @@ function App() {
           {backendStatus}
         </span>
       </div>
+      
+    {/* Google Meet Detection */}
+    <section className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 mb-4">
 
-      {/* Google Meet Detection */}
-      <section className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 mb-4">
+  <div className="flex items-center gap-2 mb-3">
+    <Video
+      size={19}
+      className={inMeeting ? "text-green-600" : "text-slate-400"}
+    />
 
-        <div className="flex items-center gap-2 mb-3">
-          <Video
-            size={19}
-            className={meetDetected ? "text-green-600" : "text-slate-400"}
-          />
+    <h2 className="font-semibold text-sm">
+      Google Meet Detection
+    </h2>
+  </div>
 
-          <h2 className="font-semibold text-sm">
-            Google Meet Detection
-          </h2>
-        </div>
+  {!meetDetected ? (
+    <p className="text-sm text-slate-500">
+      No Google Meet page detected.
+    </p>
+  ) : (
+    <>
+      <div className="flex items-center gap-2">
+        <CircleDot
+          size={15}
+          className={inMeeting ? "text-green-500" : "text-yellow-500"}
+        />
 
-        <div className="flex items-center gap-2">
-          <CircleDot
-            size={15}
-            className={meetDetected ? "text-green-500" : "text-slate-400"}
-          />
+        <span className="text-sm font-medium">
+          {inMeeting
+            ? "Active meeting detected"
+            : "Waiting to join"}
+        </span>
+      </div>
 
-          <span className="text-sm font-medium">
-            {meetDetected
-              ? "Google Meet page detected"
-              : "No Google Meet page detected"}
-          </span>
-        </div>
-
-        {meetDetected && meetUrl && (
-          <div className="mt-3 p-2 bg-slate-50 rounded-lg">
-            <p className="text-xs text-slate-500 mb-1">
-              Detected page URL
-            </p>
-
-            <p className="text-xs text-indigo-600 break-all">
-              {meetUrl}
-            </p>
-          </div>
-        )}
-
-        <p className="text-xs text-slate-400 mt-3">
-          {meetDetected
-            ? "MeetMind has identified a Google Meet page."
-            : "Open a Google Meet page to let MeetMind detect it."}
+      <div className="mt-3 p-2 bg-slate-50 rounded-lg">
+        <p className="text-xs text-slate-500 mb-1">
+          Detected page URL
         </p>
 
-      </section>
+        <p className="text-xs text-indigo-600 break-all">
+          {meetUrl}
+        </p>
+      </div>
+    </>
+  )}
+
+  <p className="text-xs text-slate-400 mt-3">
+    {inMeeting
+      ? "You appear to have joined a Google Meet call."
+      : meetDetected
+        ? "Open the meeting and join to activate this status."
+        : "Open Google Meet to get started."}
+  </p>
+
+</section>
 
       {/* Meeting Status */}
       <section className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
