@@ -6,7 +6,8 @@
 
   "permissions": [
     "sidePanel",
-    "storage"
+    "storage",
+    "tabCapture"
   ],
 
   "host_permissions": [
