@@ -45,6 +45,7 @@ function App() {
   const audioStreamRef = useRef<MediaStream | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const websocketRef = useRef<WebSocket | null>(null);
 
   // Check backend connection
   useEffect(() => {
@@ -190,37 +191,75 @@ console.log(
       } as unknown as MediaTrackConstraints,
       video: false,
     });
-    // Create a MediaRecorder for the captured audio
-        const mimeType = "audio/webm;codecs=opus";
+    /// Save the captured stream
+audioStreamRef.current = stream;
 
-        const recorder = new MediaRecorder(stream, {
-          mimeType: mimeType,
-        });
+// Connect to the FastAPI WebSocket
+const websocket = new WebSocket("ws://127.0.0.1:8000/ws/audio");
 
-        // Receive audio chunks every second
-        recorder.ondataavailable = (event) => {
-          if (event.data.size > 0) {
-            console.log(
-              "MeetMind: Audio chunk received!",
-              event.data.size,
-              "bytes"
-            );
-          }
-        };
+websocketRef.current = websocket;
 
-        // Log recorder errors
-        recorder.onerror = (event) => {
-          console.error("MeetMind: MediaRecorder error:", event);
-        };
+// Wait until the WebSocket connection is established
+await new Promise<void>((resolve, reject) => {
+  websocket.onopen = () => {
+    console.log("MeetMind: WebSocket connected!");
+    resolve();
+  };
 
-        // Start recording and generate chunks every 1000 ms
-        recorder.start(1000);
+  websocket.onerror = () => {
+    reject(new Error("Could not connect to the MeetMind audio server."));
+  };
+});
 
-        mediaRecorderRef.current = recorder;
+// Create a MediaRecorder for the captured audio
+const mimeType = "audio/webm;codecs=opus";
 
-        console.log("MeetMind: MediaRecorder started!");
+const recorder = new MediaRecorder(stream, {
+  mimeType: mimeType,
+});
 
-    audioStreamRef.current = stream;
+// Send each audio chunk to FastAPI
+recorder.ondataavailable = (event) => {
+  if (event.data.size > 0) {
+    console.log(
+      "MeetMind: Audio chunk received!",
+      event.data.size,
+      "bytes"
+    );
+
+    if (websocket.readyState === WebSocket.OPEN) {
+      websocket.send(event.data);
+
+      console.log("MeetMind: Audio chunk sent to backend!");
+    } else {
+      console.warn("MeetMind: WebSocket is not open. Chunk not sent.");
+    }
+  }
+};
+
+      // Close WebSocket after the recorder delivers its final chunk
+      recorder.onstop = () => {
+        if (websocket.readyState === WebSocket.OPEN) {
+          websocket.close();
+        }
+
+        websocketRef.current = null;
+        console.log("MeetMind: Audio WebSocket closed!");
+      };
+
+      // Log recorder errors
+      recorder.onerror = (event) => {
+        console.error("MeetMind: MediaRecorder error:", event);
+      };
+
+      // Generate audio chunks every 1000 ms
+      recorder.start(1000);
+
+      mediaRecorderRef.current = recorder;
+
+      console.log("MeetMind: MediaRecorder started!");
+
+          audioStreamRef.current = stream;
 
     // Route captured audio back to speakers
     const source = audioContext.createMediaStreamSource(stream);
@@ -235,7 +274,11 @@ console.log(
     console.log("Audio tracks:", stream.getAudioTracks());
   } catch (err) {
     console.error("Audio capture error:", err);
-
+    // Close WebSocket if something goes wrong
+      if (websocketRef.current) {
+        websocketRef.current.close();
+        websocketRef.current = null;
+}
     // Clean up if something goes wrong
     if (audioStreamRef.current) {
       audioStreamRef.current.getTracks().forEach((track) => track.stop());
