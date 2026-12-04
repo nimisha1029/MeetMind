@@ -44,6 +44,7 @@ function App() {
 
   const audioStreamRef = useRef<MediaStream | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
 
   // Check backend connection
   useEffect(() => {
@@ -104,6 +105,13 @@ useEffect(() => {
 }, []);
   // Stop audio capture
 const handleStopAudioCapture = () => {
+  if (mediaRecorderRef.current) {
+  if (mediaRecorderRef.current.state !== "inactive") {
+    mediaRecorderRef.current.stop();
+  }
+
+  mediaRecorderRef.current = null;
+}
   // Stop all audio tracks
   if (audioStreamRef.current) {
     audioStreamRef.current.getTracks().forEach((track) => {
@@ -182,6 +190,35 @@ console.log(
       } as unknown as MediaTrackConstraints,
       video: false,
     });
+    // Create a MediaRecorder for the captured audio
+        const mimeType = "audio/webm;codecs=opus";
+
+        const recorder = new MediaRecorder(stream, {
+          mimeType: mimeType,
+        });
+
+        // Receive audio chunks every second
+        recorder.ondataavailable = (event) => {
+          if (event.data.size > 0) {
+            console.log(
+              "MeetMind: Audio chunk received!",
+              event.data.size,
+              "bytes"
+            );
+          }
+        };
+
+        // Log recorder errors
+        recorder.onerror = (event) => {
+          console.error("MeetMind: MediaRecorder error:", event);
+        };
+
+        // Start recording and generate chunks every 1000 ms
+        recorder.start(1000);
+
+        mediaRecorderRef.current = recorder;
+
+        console.log("MeetMind: MediaRecorder started!");
 
     audioStreamRef.current = stream;
 
