@@ -1,5 +1,14 @@
+import asyncio
+
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+
+from deepgram.core.events import EventType
+from deepgram.listen.v1.types import ListenV1Results
+
+from app.api.meetings import router as meetings_router
+from app.services.deepgram_service import get_deepgram_client
+
 
 app = FastAPI(
     title="MeetMind API",
@@ -15,7 +24,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-from app.api.meetings import router as meetings_router
 app.include_router(meetings_router)
 
 
@@ -36,17 +44,93 @@ def health_check():
 
 @app.websocket("/ws/audio")
 async def receive_audio(websocket: WebSocket):
+
     await websocket.accept()
 
-    print("MeetMind: Audio WebSocket connected!")
+    print("MeetMind: Browser WebSocket connected!")
 
     try:
-        while True:
-            audio_chunk = await websocket.receive_bytes()
+        client = get_deepgram_client()
 
-            print(
-                f"MeetMind: Received audio chunk: {len(audio_chunk)} bytes"
+        async with client.listen.v1.connect(
+            model="nova-3",
+            language="en-US",
+            interim_results=True,
+            smart_format=True,
+            punctuate=True,
+        ) as connection:
+
+            print("MeetMind: Connected to Deepgram!")
+
+            # Handle transcription responses from Deepgram
+            def on_message(message):
+
+                if isinstance(message, ListenV1Results):
+
+                    if message.channel and message.channel.alternatives:
+
+                        transcript = (
+                            message.channel.alternatives[0].transcript
+                        )
+
+                        if transcript:
+                            is_final = getattr(message, "is_final", False)
+
+                            print("Transcript:", transcript)
+
+                            asyncio.create_task(
+                                websocket.send_json({
+                                    "type": "transcript",
+                                    "text": transcript,
+                                    "is_final": is_final
+                                })
+                            )
+
+            connection.on(EventType.MESSAGE, on_message)
+
+            # Start receiving Deepgram responses in the background
+            listener_task = asyncio.create_task(
+                connection.start_listening()
             )
 
-    except WebSocketDisconnect:
-        print("MeetMind: Audio WebSocket disconnected!")
+            try:
+                # Receive audio from Chrome and forward it to Deepgram
+                while True:
+
+                    audio_chunk = await websocket.receive_bytes()
+
+                    await connection.send_media(audio_chunk)
+
+            except WebSocketDisconnect:
+
+                print("MeetMind: Browser disconnected!")
+
+                # Tell Deepgram that the audio stream has ended
+                await connection.send_finalize()
+
+                # Allow final transcription results to arrive
+                await asyncio.sleep(1)
+
+            finally:
+
+                listener_task.cancel()
+
+                try:
+                    await listener_task
+                except asyncio.CancelledError:
+                    pass
+
+    except Exception as error:
+
+        print("MeetMind Deepgram error:", error)
+
+        try:
+            await websocket.send_json({
+                "type": "error",
+                "message": "Deepgram transcription connection failed."
+            })
+        except Exception:
+            pass
+
+    finally:
+        print("MeetMind: Audio session ended!")
