@@ -41,6 +41,9 @@ function App() {
   // Audio capture states
   const [isAudioCapturing, setIsAudioCapturing] = useState(false);
   const [audioError, setAudioError] = useState("");
+  // Live transcript states
+const [finalTranscript, setFinalTranscript] = useState("");
+const [interimTranscript, setInterimTranscript] = useState("");
 
   const audioStreamRef = useRef<MediaStream | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -137,6 +140,8 @@ const handleStopAudioCapture = () => {
 // Start audio capture
 const handleStartAudioCapture = async () => {
   setAudioError("");
+  setFinalTranscript("");
+  setInterimTranscript("");
   const tabs = await chrome.tabs.query({
   active: true,
   lastFocusedWindow: true,
@@ -210,6 +215,40 @@ await new Promise<void>((resolve, reject) => {
     reject(new Error("Could not connect to the MeetMind audio server."));
   };
 });
+// Receive transcription messages from FastAPI
+websocket.onmessage = (event) => {
+  try {
+    const data = JSON.parse(event.data);
+
+    if (data.type === "transcript") {
+      const text = data.text;
+
+      if (!text) return;
+
+      if (data.is_final) {
+        // Save confirmed transcript
+        setFinalTranscript((previous) =>
+          previous ? previous + " " + text : text
+        );
+
+        // Clear the previous interim transcript
+        setInterimTranscript("");
+      } else {
+        // Update the incomplete transcript
+        setInterimTranscript(text);
+      }
+
+      console.log("MeetMind: Transcript received:", text);
+    }
+
+    if (data.type === "error") {
+      console.error("MeetMind transcription error:", data.message);
+      setAudioError(data.message);
+    }
+  } catch (error) {
+    console.error("MeetMind: Could not process server message:", error);
+  }
+};
 
 // Create a MediaRecorder for the captured audio
 const mimeType = "audio/webm;codecs=opus";
@@ -536,21 +575,32 @@ recorder.ondataavailable = (event) => {
       </section>
 
       {/* Live Transcript */}
-      <section className="mt-5">
-        <div className="flex items-center gap-2 mb-3">
-          <FileText size={18} className="text-indigo-600" />
+        <section className="mt-5">
+          <div className="flex items-center gap-2 mb-3">
+            <FileText size={18} className="text-indigo-600" />
 
-          <h2 className="font-semibold text-sm">
-            Live Transcript
-          </h2>
-        </div>
+            <h2 className="font-semibold text-sm">
+              Live Transcript
+            </h2>
+          </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4 min-h-28">
-          <p className="text-sm text-slate-400">
-            Your meeting transcript will appear here...
-          </p>
-        </div>
-      </section>
+          <div className="bg-white border border-slate-200 rounded-xl p-4 min-h-28">
+
+            {!finalTranscript && !interimTranscript ? (
+              <p className="text-sm text-slate-400">
+                Your meeting transcript will appear here...
+              </p>
+            ) : (
+              <p className="text-sm text-slate-700 whitespace-pre-wrap leading-relaxed">
+                {finalTranscript}{" "}
+                <span className="text-slate-400 italic">
+                  {interimTranscript}
+                </span>
+              </p>
+            )}
+
+          </div>
+        </section>
 
       {/* Key Points */}
       <section className="mt-5">
