@@ -128,7 +128,20 @@ const handleStopAudioCapture = () => {
 // Start audio capture
 const handleStartAudioCapture = async () => {
   setAudioError("");
+  const tabs = await chrome.tabs.query({
+  active: true,
+  lastFocusedWindow: true,
+});
 
+console.log(
+  "MeetMind diagnostic:",
+  JSON.stringify({
+    activeTabId: tabs[0]?.id,
+    activeTabUrl: tabs[0]?.url,
+    detectedMeetTabId: meetTabId,
+    meetUrl: meetUrl,
+  }, null, 2)
+);
   if (!meetDetected || !inMeeting || meetTabId === null) {
     setAudioError("Please join a Google Meet before capturing audio.");
     return;
@@ -143,21 +156,21 @@ const handleStartAudioCapture = async () => {
 
     // Request a stream ID from Chrome
     const streamId = await new Promise<string>((resolve, reject) => {
-      chrome.tabCapture.getMediaStreamId(
-        { targetTabId: meetTabId },
-        (id) => {
-          const error = chrome.runtime.lastError;
+  chrome.tabCapture.getMediaStreamId(
+    {},
+    (id) => {
+      const error = chrome.runtime.lastError;
 
-          if (error) {
-            reject(new Error(error.message));
-          } else if (!id) {
-            reject(new Error("Could not obtain audio stream ID."));
-          } else {
-            resolve(id);
-          }
-        }
-      );
-    });
+      if (error) {
+        reject(new Error(error.message));
+      } else if (!id) {
+        reject(new Error("Could not obtain audio stream ID."));
+      } else {
+        resolve(id);
+      }
+    }
+  );
+});
 
     // Obtain the actual audio stream
     const stream = await navigator.mediaDevices.getUserMedia({

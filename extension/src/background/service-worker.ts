@@ -1,34 +1,57 @@
 
 console.log("MeetMind: Background service worker started!");
-
-// Configure the side panel when the extension is installed
-chrome.runtime.onInstalled.addListener(() => {
-  console.log("MeetMind extension installed!");
-
-  chrome.sidePanel.setPanelBehavior({
-    openPanelOnActionClick: true,
-  });
+chrome.sidePanel.setPanelBehavior({
+  openPanelOnActionClick: false,
 });
 
-// Listen for messages from the content script
+chrome.action.onClicked.addListener((tab) => {
+  console.log("MeetMind: Toolbar clicked!", tab.id);
+
+  if (tab.id === undefined) {
+    return;
+  }
+
+  chrome.tabCapture.getMediaStreamId(
+    { targetTabId: tab.id },
+    (streamId) => {
+      if (chrome.runtime.lastError) {
+        console.error(
+          "MeetMind capture error:",
+          chrome.runtime.lastError.message
+        );
+        return;
+      }
+
+      console.log("MeetMind: Stream ID generated!");
+
+      chrome.storage.local.set({
+        captureStreamId: streamId,
+        captureTabId: tab.id,
+      });
+
+      chrome.sidePanel.open({
+  windowId: tab.windowId,
+});
+    }
+  );
+});
+
 chrome.runtime.onMessage.addListener((message, sender) => {
   const tabId = sender.tab?.id ?? null;
 
-  // Case 1: Google Meet page detected
   if (message.type === "MEET_DETECTED") {
-    console.log("MeetMind: Google Meet page detected by background!");
+    console.log("MeetMind: Google Meet page detected!");
 
     chrome.storage.local.set({
       meetStatus: {
         detected: true,
         inMeeting: false,
         url: message.url,
-        tabId: tabId,
+        tabId,
       },
     });
   }
 
-  // Case 2: Active meeting status updated
   if (message.type === "MEET_STATUS_UPDATE") {
     console.log(
       message.inMeeting
@@ -41,9 +64,8 @@ chrome.runtime.onMessage.addListener((message, sender) => {
         detected: true,
         inMeeting: message.inMeeting,
         url: message.url,
-        tabId: tabId,
+        tabId,
       },
     });
   }
 });
-
