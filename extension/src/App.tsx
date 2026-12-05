@@ -15,7 +15,10 @@ import {
   checkBackendHealth,
   startMeeting,
   stopMeeting,
+  getMeetingTranscript,
+  getMeetings,
 } from "./services/api";
+
 type MeetStatus = {
   detected: boolean;
   inMeeting: boolean;
@@ -35,8 +38,10 @@ function App() {
   const [meetDetected, setMeetDetected] = useState(false);
   const [meetUrl, setMeetUrl] = useState("");
   const [inMeeting, setInMeeting] =useState(false);
-
   const [meetTabId, setMeetTabId] = useState<number | null>(null);
+  const [transcriptLoading, setTranscriptLoading] = useState(false);
+  const [meetings, setMeetings] = useState<any[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
 
   // Audio capture states
   const [isAudioCapturing, setIsAudioCapturing] = useState(false);
@@ -137,11 +142,12 @@ const handleStopAudioCapture = () => {
   setIsAudioCapturing(false);
 };
 
+
+
 // Start audio capture
 const handleStartAudioCapture = async () => {
   setAudioError("");
-  setFinalTranscript("");
-  setInterimTranscript("");
+  
   const tabs = await chrome.tabs.query({
   active: true,
   lastFocusedWindow: true,
@@ -353,8 +359,10 @@ recorder.ondataavailable = (event) => {
     try {
       const meeting = await startMeeting(meetingTitle);
 
-      setMeetingId(meeting.id);
-      setIsRecording(true);
+        setFinalTranscript("");
+        setInterimTranscript("");
+        setMeetingId(meeting.id);
+        setIsRecording(true);
     } catch (err) {
       console.error(err);
       setError("Unable to start meeting. Please try again.");
@@ -383,6 +391,43 @@ recorder.ondataavailable = (event) => {
     }
   };
 
+  // Load a previously saved meeting transcript
+    const handleLoadTranscript = async (id: string) => {
+      setTranscriptLoading(true);
+      setError("");
+
+  try {
+    const data = await getMeetingTranscript(id);
+
+    const transcript = data.segments
+      .map((segment: { text: string }) => segment.text)
+      .join(" ");
+
+    setFinalTranscript(transcript);
+    setInterimTranscript("");
+
+  } catch (err) {
+    console.error("Transcript retrieval error:", err);
+    setError("Unable to load the saved transcript.");
+  } finally {
+    setTranscriptLoading(false);
+  }
+};
+
+const handleLoadMeetingHistory = async () => {
+  setHistoryLoading(true);
+  setError("");
+
+  try {
+    const data = await getMeetings();
+    setMeetings(data.meetings);
+  } catch (err) {
+    console.error("Meeting history error:", err);
+    setError("Unable to load meeting history.");
+  } finally {
+    setHistoryLoading(false);
+  }
+};
   return (
     <div className="min-h-screen bg-slate-50 p-4">
 
@@ -573,7 +618,17 @@ recorder.ondataavailable = (event) => {
             {loading ? "Stopping..." : "Stop Meeting"}
           </button>
         )}
+      <button onClick={handleLoadMeetingHistory}>
+  Load Meeting History
+</button>
+{historyLoading && <p>Loading meeting history...</p>}
 
+{meetings.map((meeting) => (
+  <div key={meeting.id}>
+    <p>{meeting.title}</p>
+    <p>{meeting.status}</p>
+  </div>
+))}
         {error && (
           <p className="text-red-500 text-xs mt-3">
             {error}
@@ -609,7 +664,14 @@ recorder.ondataavailable = (event) => {
 
           </div>
         </section>
-
+              {meetingId && (
+  <button
+    onClick={() => handleLoadTranscript(meetingId)}
+    disabled={transcriptLoading}
+  >
+    {transcriptLoading ? "Loading Transcript..." : "Load Transcript"}
+  </button>
+)}
       {/* Key Points */}
       <section className="mt-5">
         <div className="flex items-center gap-2 mb-3">

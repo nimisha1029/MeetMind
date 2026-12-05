@@ -71,3 +71,28 @@ def stop_meeting(meeting_id: str):
 
     finally:
         db.close()
+
+def get_all_meetings():
+    db = SessionLocal()
+
+    try:
+        meetings = db.query(Meeting).order_by(
+            Meeting.started_at.desc()
+        ).all()
+
+        return [
+            {
+                "id": meeting.id,
+                "title": meeting.title,
+                "status": meeting.status,
+                "started_at": meeting.started_at.isoformat(),
+                "ended_at": (
+                    meeting.ended_at.isoformat()
+                    if meeting.ended_at else None
+                )
+            }
+            for meeting in meetings
+        ]
+
+    finally:
+        db.close()

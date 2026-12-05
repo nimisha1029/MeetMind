@@ -10,9 +10,9 @@ from app.schemas.meetings import (
 
 from app.services.meeting_store import (
     create_meeting,
-    stop_meeting
+    stop_meeting,
+    get_all_meetings
 )
-
 
 router = APIRouter(
     prefix="/api/meetings",
@@ -69,3 +69,7 @@ def get_meeting_transcript(meeting_id: str):
         "meeting_id": meeting_id,
         "segments": segments
     }
+@router.get("/")
+def get_meetings_history():
+    meetings = get_all_meetings()
+    return {"meetings": meetings}

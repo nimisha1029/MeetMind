@@ -54,3 +54,25 @@ export async function stopMeeting(meetingId: string) {
 
   return await response.json();
 }
+
+export async function getMeetingTranscript(meetingId: string) {
+  const response = await fetch(
+    `${API_BASE_URL}/api/meetings/${meetingId}/transcript`
+  );
+
+  if (!response.ok) {
+    throw new Error("Could not retrieve meeting transcript");
+  }
+
+  return await response.json();
+}
+// Get all previous meetings
+export async function getMeetings() {
+  const response = await fetch(`${API_BASE_URL}/api/meetings/`);
+
+  if (!response.ok) {
+    throw new Error("Could not retrieve meetings");
+  }
+
+  return await response.json();
+}
