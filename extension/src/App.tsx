@@ -161,6 +161,12 @@ console.log(
     return;
   }
 
+  if (!meetingId) {
+  setAudioError("Please start a MeetMind meeting before capturing audio.");
+  return;
+  }
+
+const activeMeetingId = meetingId;
   let audioContext: AudioContext | null = null;
 
   try {
@@ -200,7 +206,9 @@ console.log(
 audioStreamRef.current = stream;
 
 // Connect to the FastAPI WebSocket
-const websocket = new WebSocket("ws://127.0.0.1:8000/ws/audio");
+  const websocket = new WebSocket(
+    `ws://127.0.0.1:8000/ws/audio?meeting_id=${encodeURIComponent(activeMeetingId)}`
+  );
 
 websocketRef.current = websocket;
 

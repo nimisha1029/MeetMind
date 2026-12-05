@@ -9,6 +9,10 @@ from deepgram.listen.v1.types import ListenV1Results
 from app.api.meetings import router as meetings_router
 from app.services.deepgram_service import get_deepgram_client
 
+from app.database import SessionLocal
+from app.models.meeting import Meeting
+from app.services.transcript_store import save_transcript_segment
+
 
 app = FastAPI(
     title="MeetMind API",
@@ -43,9 +47,26 @@ def health_check():
 
 
 @app.websocket("/ws/audio")
-async def receive_audio(websocket: WebSocket):
+async def receive_audio(websocket: WebSocket, meeting_id: str):
 
     await websocket.accept()
+    # Verify that this meeting exists in PostgreSQL
+    db = SessionLocal()
+
+    try:
+        meeting = db.query(Meeting).filter(
+            Meeting.id == meeting_id
+        ).first()
+    finally:
+        db.close()
+
+    if meeting is None:
+        await websocket.send_json({
+            "type": "error",
+            "message": "Meeting not found."
+        })
+        await websocket.close(code=1008)
+        return
 
     print("MeetMind: Browser WebSocket connected!")
 
@@ -68,16 +89,27 @@ async def receive_audio(websocket: WebSocket):
                 if isinstance(message, ListenV1Results):
 
                     if message.channel and message.channel.alternatives:
-
                         transcript = (
                             message.channel.alternatives[0].transcript
                         )
 
-                        if transcript:
+                if transcript:
                             is_final = getattr(message, "is_final", False)
-
                             print("Transcript:", transcript)
 
+                            # Save only confirmed transcript segments
+                            if is_final:
+                                try:
+                                    segment_id = save_transcript_segment(
+                                        meeting_id,
+                                        transcript
+                                    )
+                                    print("Transcript saved. Segment ID:", segment_id)
+
+                                except Exception as error:
+                                    print("Could not save transcript:", error)
+
+                            # Send transcript to the extension
                             asyncio.create_task(
                                 websocket.send_json({
                                     "type": "transcript",

@@ -1,41 +1,73 @@
-from datetime import datetime, timezone
+
 from uuid import uuid4
 
-
-meetings = {}
+from app.database import SessionLocal
+from app.models.meeting import Meeting
 
 
 def create_meeting(title: str):
 
-    meeting_id = str(uuid4())
+    db = SessionLocal()
 
-    meeting = {
-        "id": meeting_id,
-        "title": title,
-        "status": "in_progress",
-        "started_at": datetime.now(timezone.utc).isoformat(),
-        "ended_at": None
-    }
+    try:
+        meeting = Meeting(
+            id=str(uuid4()),
+            title=title,
+            status="in_progress"
+        )
 
-    meetings[meeting_id] = meeting
+        db.add(meeting)
+        db.commit()
+        db.refresh(meeting)
 
-    return meeting
+        return {
+            "id": meeting.id,
+            "title": meeting.title,
+            "status": meeting.status,
+            "started_at": meeting.started_at.isoformat(),
+            "ended_at": None
+        }
+
+    finally:
+        db.close()
 
 
 def stop_meeting(meeting_id: str):
 
-    meeting = meetings.get(meeting_id)
+    db = SessionLocal()
 
-    if meeting is None:
-        return None
+    try:
+        meeting = db.query(Meeting).filter(
+            Meeting.id == meeting_id
+        ).first()
 
-    if meeting["status"] == "completed":
-        return meeting
+        if meeting is None:
+            return None
 
-    meeting["status"] = "completed"
+        if meeting.status == "completed":
+            return {
+                "id": meeting.id,
+                "title": meeting.title,
+                "status": meeting.status,
+                "started_at": meeting.started_at.isoformat(),
+                "ended_at": meeting.ended_at.isoformat()
+            }
 
-    meeting["ended_at"] = datetime.now(
-        timezone.utc
-    ).isoformat()
+        from datetime import datetime, timezone
 
-    return meeting
+        meeting.status = "completed"
+        meeting.ended_at = datetime.now(timezone.utc)
+
+        db.commit()
+        db.refresh(meeting)
+
+        return {
+            "id": meeting.id,
+            "title": meeting.title,
+            "status": meeting.status,
+            "started_at": meeting.started_at.isoformat(),
+            "ended_at": meeting.ended_at.isoformat()
+        }
+
+    finally:
+        db.close()
