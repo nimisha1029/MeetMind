@@ -1,4 +1,7 @@
 from fastapi import APIRouter, HTTPException
+from app.services.transcript_store import get_transcript_segments
+from app.database import SessionLocal
+from app.models.meeting import Meeting
 
 from app.schemas.meetings import (
     MeetingCreate,
@@ -39,3 +42,30 @@ def end_meeting(meeting_id: str):
         )
 
     return meeting
+
+
+@router.get("/{meeting_id}/transcript")
+def get_meeting_transcript(meeting_id: str):
+
+    db = SessionLocal()
+
+    try:
+        meeting = db.query(Meeting).filter(
+            Meeting.id == meeting_id
+        ).first()
+
+        if meeting is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Meeting not found"
+            )
+
+    finally:
+        db.close()
+
+    segments = get_transcript_segments(meeting_id)
+
+    return {
+        "meeting_id": meeting_id,
+        "segments": segments
+    }
