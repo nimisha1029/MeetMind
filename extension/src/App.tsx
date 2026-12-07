@@ -49,6 +49,7 @@ function App() {
   // Live transcript states
 const [finalTranscript, setFinalTranscript] = useState("");
 const [interimTranscript, setInterimTranscript] = useState("");
+const [selectedMeetingId, setSelectedMeetingId] = useState<string | null>(null);
 
   const audioStreamRef = useRef<MediaStream | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -618,22 +619,84 @@ const handleLoadMeetingHistory = async () => {
             {loading ? "Stopping..." : "Stop Meeting"}
           </button>
         )}
-      <button onClick={handleLoadMeetingHistory}>
-  Load Meeting History
-</button>
-{historyLoading && <p>Loading meeting history...</p>}
-
-{meetings.map((meeting) => (
-  <div key={meeting.id}>
-    <p>{meeting.title}</p>
-    <p>{meeting.status}</p>
-  </div>
-))}
+      
         {error && (
           <p className="text-red-500 text-xs mt-3">
             {error}
           </p>
         )}
+
+      </section>
+        
+      {/* Meeting History */}
+      <section className="mt-5 bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-2">
+            <Clock size={18} className="text-indigo-600" />
+            <h2 className="font-semibold text-sm">
+              Meeting History
+            </h2>
+          </div>
+
+          <button
+            onClick={handleLoadMeetingHistory}
+            disabled={historyLoading}
+            className="text-xs text-indigo-600 font-medium hover:text-indigo-800 disabled:opacity-50"
+          >
+            {historyLoading ? "Loading..." : "Refresh"}
+          </button>
+        </div>
+
+        {meetings.length === 0 && !historyLoading ? (
+          <p className="text-sm text-slate-400">
+            No previous meetings found. Click Refresh to load your history.
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {meetings.map((meeting) => (
+              <button
+                key={meeting.id}
+                onClick={() => setSelectedMeetingId(meeting.id)}
+                className={`w-full text-left p-3 rounded-xl border transition ${
+                  selectedMeetingId === meeting.id
+                    ? "border-indigo-500 bg-indigo-50"
+                    : "border-slate-200 hover:bg-slate-50"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-medium text-slate-800">
+                    {meeting.title}
+                  </span>
+
+                  <span className={`text-xs ${
+                    meeting.status === "completed"
+                      ? "text-green-600"
+                      : "text-amber-600"
+                  }`}>
+                    {meeting.status}
+                  </span>
+                </div>
+
+                <p className="text-xs text-slate-400 mt-1">
+                  {new Date(meeting.started_at).toLocaleString()}
+                </p>
+              </button>
+            ))}
+          </div>
+        )}
+
+        <button
+          onClick={() => {
+            if (selectedMeetingId) {
+              handleLoadTranscript(selectedMeetingId);
+            }
+          }}
+          disabled={!selectedMeetingId || transcriptLoading}
+          className="w-full mt-3 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white rounded-xl py-3 text-sm font-medium"
+        >
+          {transcriptLoading ? "Loading Transcript..." : "Load Selected Transcript"}
+        </button>
 
       </section>
 
@@ -664,14 +727,7 @@ const handleLoadMeetingHistory = async () => {
 
           </div>
         </section>
-              {meetingId && (
-  <button
-    onClick={() => handleLoadTranscript(meetingId)}
-    disabled={transcriptLoading}
-  >
-    {transcriptLoading ? "Loading Transcript..." : "Load Transcript"}
-  </button>
-)}
+
       {/* Key Points */}
       <section className="mt-5">
         <div className="flex items-center gap-2 mb-3">
