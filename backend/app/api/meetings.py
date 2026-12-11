@@ -4,7 +4,10 @@ from app.database import SessionLocal
 from app.models.meeting import Meeting
 from app.services.transcript_store import get_transcript_segments
 from app.services.ollama_service import generate_meeting_minutes
-from app.services.meeting_minutes_store import save_meeting_minutes
+from app.services.meeting_minutes_store import (
+    save_meeting_minutes,
+    get_meeting_minutes
+)
 
 from app.schemas.meetings import (
     MeetingCreate,
@@ -98,6 +101,21 @@ async def generate_minutes(meeting_id: str):
 
     # Save generated minutes in PostgreSQL
     save_meeting_minutes(meeting_id, minutes)
+
+    return {
+        "meeting_id": meeting_id,
+        "minutes": minutes
+    }
+@router.get("/{meeting_id}/minutes")
+def get_saved_minutes(meeting_id: str):
+
+    minutes = get_meeting_minutes(meeting_id)
+
+    if minutes is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Meeting minutes not found"
+        )
 
     return {
         "meeting_id": meeting_id,

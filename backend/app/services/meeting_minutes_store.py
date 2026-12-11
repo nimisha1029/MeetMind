@@ -26,3 +26,24 @@ def save_meeting_minutes(meeting_id: str, minutes: dict):
 
     finally:
         db.close()
+
+def get_meeting_minutes(meeting_id: str):
+    db = SessionLocal()
+
+    try:
+        record = db.query(MeetingMinutes).filter(
+            MeetingMinutes.meeting_id == meeting_id
+        ).first()
+
+        if record is None:
+            return None
+
+        return {
+            "summary": record.summary,
+            "key_points": record.key_points,
+            "decisions": record.decisions,
+            "action_items": record.action_items
+        }
+
+    finally:
+        db.close()

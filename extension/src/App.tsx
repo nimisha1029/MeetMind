@@ -18,6 +18,7 @@ import {
   getMeetingTranscript,
   getMeetings,
   generateMeetingMinutes,
+  getSavedMinutes,
 } from "./services/api";
 
 type MeetStatus = {
@@ -459,6 +460,29 @@ const handleGenerateMinutes = async () => {
     setMinutesLoading(false);
   }
 };
+const handleViewSavedMinutes = async () => {
+  if (!selectedMeetingId) return;
+
+  setMinutesLoading(true);
+  setMinutesError("");
+  setMinutesData(null);
+
+  try {
+    const data = await getSavedMinutes(selectedMeetingId);
+
+    if (data === null) {
+      setMinutesError("No saved minutes found for this meeting. Generate them first.");
+      return;
+    }
+
+    setMinutesData(data.minutes);
+  } catch (error) {
+    console.error("Error loading saved minutes:", error);
+    setMinutesError("Could not load saved meeting minutes.");
+  } finally {
+    setMinutesLoading(false);
+  }
+};
   return (
     <div className="min-h-screen bg-slate-50 p-4">
 
@@ -743,6 +767,12 @@ const handleGenerateMinutes = async () => {
             {minutesError}
           </p>
         )}
+      <button
+      onClick={handleViewSavedMinutes}
+      disabled={!selectedMeetingId || minutesLoading}
+    >
+      View Saved Minutes
+    </button>
       {/* Live Transcript */}
         <section className="mt-5">
           <div className="flex items-center gap-2 mb-3">

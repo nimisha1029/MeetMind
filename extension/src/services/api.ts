@@ -90,3 +90,18 @@ export async function generateMeetingMinutes(meetingId: string) {
 
   return await response.json();
 }
+export async function getSavedMinutes(meetingId: string) {
+  const response = await fetch(
+    `${API_BASE_URL}/api/meetings/${meetingId}/minutes`
+  );
+
+  if (response.status === 404) {
+    return null;
+  }
+
+  if (!response.ok) {
+    throw new Error("Could not retrieve saved meeting minutes");
+  }
+
+  return await response.json();
+}
