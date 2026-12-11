@@ -9,11 +9,16 @@ from deepgram.listen.v1.types import ListenV1Results
 from app.api.meetings import router as meetings_router
 from app.services.deepgram_service import get_deepgram_client
 
-from app.database import SessionLocal
+from app.database import SessionLocal, Base, engine
+
 from app.models.meeting import Meeting
+from app.models.transcript import TranscriptSegment
+from app.models.meeting_minutes import MeetingMinutes
+
 from app.services.transcript_store import save_transcript_segment
 
-
+# Create database tables if they don't already exist
+Base.metadata.create_all(bind=engine)
 app = FastAPI(
     title="MeetMind API",
     description="Backend for the MeetMind AI Meeting Assistant",
@@ -85,18 +90,14 @@ async def receive_audio(websocket: WebSocket, meeting_id: str):
 
             # Handle transcription responses from Deepgram
             def on_message(message):
-
                 if isinstance(message, ListenV1Results):
-
                     if message.channel and message.channel.alternatives:
                         transcript = (
                             message.channel.alternatives[0].transcript
                         )
-
                 if transcript:
                             is_final = getattr(message, "is_final", False)
                             print("Transcript:", transcript)
-
                             # Save only confirmed transcript segments
                             if is_final:
                                 try:
@@ -105,7 +106,6 @@ async def receive_audio(websocket: WebSocket, meeting_id: str):
                                         transcript
                                     )
                                     print("Transcript saved. Segment ID:", segment_id)
-
                                 except Exception as error:
                                     print("Could not save transcript:", error)
 
