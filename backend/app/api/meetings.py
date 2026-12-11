@@ -2,6 +2,9 @@ from fastapi import APIRouter, HTTPException
 from app.services.transcript_store import get_transcript_segments
 from app.database import SessionLocal
 from app.models.meeting import Meeting
+from app.services.transcript_store import get_transcript_segments
+from app.services.ollama_service import generate_meeting_minutes
+from app.services.meeting_minutes_store import save_meeting_minutes
 
 from app.schemas.meetings import (
     MeetingCreate,
@@ -73,3 +76,30 @@ def get_meeting_transcript(meeting_id: str):
 def get_meetings_history():
     meetings = get_all_meetings()
     return {"meetings": meetings}
+
+@router.post("/{meeting_id}/minutes")
+async def generate_minutes(meeting_id: str):
+    # Retrieve transcript from PostgreSQL
+    segments = get_transcript_segments(meeting_id)
+
+    if not segments:
+        raise HTTPException(
+            status_code=404,
+            detail="No transcript found for this meeting"
+        )
+
+    # Combine transcript segments into one string
+    transcript = " ".join(
+        segment["text"] for segment in segments
+    )
+
+    # Generate minutes using Ollama
+    minutes = await generate_meeting_minutes(transcript)
+
+    # Save generated minutes in PostgreSQL
+    save_meeting_minutes(meeting_id, minutes)
+
+    return {
+        "meeting_id": meeting_id,
+        "minutes": minutes
+    }

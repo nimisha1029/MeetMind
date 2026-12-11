@@ -17,6 +17,7 @@ import {
   stopMeeting,
   getMeetingTranscript,
   getMeetings,
+  generateMeetingMinutes,
 } from "./services/api";
 
 type MeetStatus = {
@@ -50,6 +51,10 @@ function App() {
 const [finalTranscript, setFinalTranscript] = useState("");
 const [interimTranscript, setInterimTranscript] = useState("");
 const [selectedMeetingId, setSelectedMeetingId] = useState<string | null>(null);
+// Generated meeting minutes
+const [minutesData, setMinutesData] = useState<any>(null);
+const [minutesLoading, setMinutesLoading] = useState(false);
+const [minutesError, setMinutesError] = useState("");
 
   const audioStreamRef = useRef<MediaStream | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -429,6 +434,31 @@ const handleLoadMeetingHistory = async () => {
     setHistoryLoading(false);
   }
 };
+
+// Generate AI meeting minutes
+const handleGenerateMinutes = async () => {
+  if (!selectedMeetingId) return;
+
+  setMinutesLoading(true);
+  setMinutesError("");
+  setMinutesData(null);
+
+  try {
+    const data = await generateMeetingMinutes(selectedMeetingId);
+
+    setMinutesData(data.minutes);
+
+  } catch (err) {
+    console.error("Meeting minutes generation error:", err);
+    setMinutesError(
+      err instanceof Error
+        ? err.message
+        : "Unable to generate meeting minutes."
+    );
+  } finally {
+    setMinutesLoading(false);
+  }
+};
   return (
     <div className="min-h-screen bg-slate-50 p-4">
 
@@ -699,7 +729,20 @@ const handleLoadMeetingHistory = async () => {
         </button>
 
       </section>
+        <button
+          onClick={handleGenerateMinutes}
+          disabled={!selectedMeetingId || minutesLoading}
+          className="w-full mt-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-40 text-white rounded-xl py-3 text-sm font-medium flex items-center justify-center gap-2"
+        >
+          <Sparkles size={16} />
+          {minutesLoading ? "Generating Minutes..." : "Generate Meeting Minutes"}
+        </button>
 
+        {minutesError && (
+          <p className="text-red-500 text-xs mt-2">
+            {minutesError}
+          </p>
+        )}
       {/* Live Transcript */}
         <section className="mt-5">
           <div className="flex items-center gap-2 mb-3">
@@ -728,39 +771,117 @@ const handleLoadMeetingHistory = async () => {
           </div>
         </section>
 
-      {/* Key Points */}
-      <section className="mt-5">
-        <div className="flex items-center gap-2 mb-3">
-          <Sparkles size={18} className="text-indigo-600" />
+      
+{/* Meeting Summary */}
+<section className="mt-5">
+  <div className="flex items-center gap-2 mb-3">
+    <Sparkles size={18} className="text-indigo-600" />
+    <h2 className="font-semibold text-sm">
+      Meeting Summary
+    </h2>
+  </div>
 
-          <h2 className="font-semibold text-sm">
-            Key Discussion Points
-          </h2>
-        </div>
+  <div className="bg-white border border-slate-200 rounded-xl p-4">
+    <p className="text-sm text-slate-700 whitespace-pre-wrap">
+      {minutesData?.summary ||
+        "Your AI-generated meeting summary will appear here."}
+    </p>
+  </div>
+</section>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-sm text-slate-400">
-            Important discussion points will appear here.
-          </p>
-        </div>
-      </section>
+{/* Key Discussion Points */}
+<section className="mt-5">
+  <div className="flex items-center gap-2 mb-3">
+    <FileText size={18} className="text-indigo-600" />
+    <h2 className="font-semibold text-sm">
+      Key Discussion Points
+    </h2>
+  </div>
 
-      {/* Action Items */}
-      <section className="mt-5">
-        <div className="flex items-center gap-2 mb-3">
-          <CheckCircle2 size={18} className="text-indigo-600" />
+  <div className="bg-white border border-slate-200 rounded-xl p-4">
+    {minutesData?.key_points?.length > 0 ? (
+      <ul className="list-disc pl-5 space-y-2 text-sm text-slate-700">
+        {minutesData.key_points.map(
+          (point: string, index: number) => (
+            <li key={index}>{point}</li>
+          )
+        )}
+      </ul>
+    ) : (
+      <p className="text-sm text-slate-400">
+        Important discussion points will appear here.
+      </p>
+    )}
+  </div>
+</section>
 
-          <h2 className="font-semibold text-sm">
-            Action Items
-          </h2>
-        </div>
+{/* Decisions */}
+<section className="mt-5">
+  <div className="flex items-center gap-2 mb-3">
+    <CheckCircle2 size={18} className="text-indigo-600" />
+    <h2 className="font-semibold text-sm">
+      Decisions Made
+    </h2>
+  </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-sm text-slate-400">
-            Tasks and deadlines will appear here.
-          </p>
-        </div>
-      </section>
+  <div className="bg-white border border-slate-200 rounded-xl p-4">
+    {minutesData?.decisions?.length > 0 ? (
+      <ul className="list-disc pl-5 space-y-2 text-sm text-slate-700">
+        {minutesData.decisions.map(
+          (decision: string, index: number) => (
+            <li key={index}>{decision}</li>
+          )
+        )}
+      </ul>
+    ) : (
+      <p className="text-sm text-slate-400">
+        Decisions will appear here.
+      </p>
+    )}
+  </div>
+</section>
+
+{/* Action Items */}
+<section className="mt-5">
+  <div className="flex items-center gap-2 mb-3">
+    <CheckCircle2 size={18} className="text-indigo-600" />
+    <h2 className="font-semibold text-sm">
+      Action Items
+    </h2>
+  </div>
+
+  <div className="bg-white border border-slate-200 rounded-xl p-4">
+    {minutesData?.action_items?.length > 0 ? (
+      <div className="space-y-3">
+        {minutesData.action_items.map(
+          (item: any, index: number) => (
+            <div
+              key={index}
+              className="border-b border-slate-100 pb-3 last:border-0 last:pb-0"
+            >
+              <p className="text-sm font-medium text-slate-800">
+                {item.task}
+              </p>
+
+              <p className="text-xs text-slate-500 mt-1">
+                Owner: {item.owner || "Not specified"}
+              </p>
+
+              <p className="text-xs text-slate-500">
+                Deadline: {item.deadline || "Not specified"}
+              </p>
+            </div>
+          )
+        )}
+      </div>
+    ) : (
+      <p className="text-sm text-slate-400">
+        Tasks and deadlines will appear here.
+      </p>
+    )}
+  </div>
+</section>
+
 
       {/* Footer */}
       <footer className="mt-6 flex items-center justify-center gap-2 text-xs text-slate-400">

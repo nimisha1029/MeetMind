@@ -76,3 +76,17 @@ export async function getMeetings() {
 
   return await response.json();
 }
+export async function generateMeetingMinutes(meetingId: string) {
+  const response = await fetch(
+    `${API_BASE_URL}/api/meetings/${meetingId}/minutes`,
+    {
+      method: "POST",
+    }
+  );
+
+  if (!response.ok) {
+    throw new Error("Could not generate meeting minutes");
+  }
+
+  return await response.json();
+}
