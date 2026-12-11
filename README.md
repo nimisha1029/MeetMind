@@ -53,8 +53,8 @@ meetmind/
 - [x] FastAPI backend setup
 - [x] Frontend-backend connectivity
 - [x] Meeting lifecycle management
-- [ ] Audio capture
-- [ ] Live transcription
+- [x] Audio capture
+- [x] Live transcription
 - [ ] AI-powered MoM generation
 - [ ] Personalisation engine
 
