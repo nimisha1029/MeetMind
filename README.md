@@ -1,10 +1,10 @@
-# MeetMind - AI Meeting Assistant
+# EaseMeet- AI Meeting Assistant
 
-MeetMind is a Chrome extension designed to simplify meeting documentation through AI-powered transcription, summarisation and personalised Minutes of Meeting (MoM) generation.
+I aim to make EaseMeet a Chrome extension designed to simplify meeting documentation through AI-powered transcription, summarisation and personalised Minutes of Meeting (MoM) generation.
 
 ## Project Overview
 
-MeetMind aims to help users focus on conversations instead of manually taking notes.
+EaseMeet aims to help users focus on conversations instead of manually taking notes.
 
 ### Planned Features
 
@@ -31,7 +31,7 @@ MeetMind aims to help users focus on conversations instead of manually taking no
 
 ### Planned AI Integration
 - Deepgram / Speech-to-Text API
-- OpenAI API
+- Ollama
 
 ### Planned Database
 - PostgreSQL
@@ -39,7 +39,7 @@ MeetMind aims to help users focus on conversations instead of manually taking no
 ## Project Structure
 
 ```text
-meetmind/
+easemeet/
 ├── extension/
 ├── backend/
 └── docs/
