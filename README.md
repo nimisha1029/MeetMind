@@ -3,7 +3,7 @@
 
 **Turn conversations into clarity.**
 
-EaseMeet is an AI-powered Chrome extension designed to simplify meeting documentation. It captures meeting audio, converts conversations into structured transcripts, and transforms them into actionable Minutes of Meeting (MoM) using AI.
+EaseMeet is aimed to be an AI-powered Chrome extension designed to simplify meeting documentation. It captures meeting audio, converts conversations into structured transcripts, and transforms them into actionable Minutes of Meeting (MoM) using AI.
 
 By automating the documentation process, EaseMeet helps users stay focused on conversations while ensuring that important discussions, decisions and action items are captured and organised.
 
